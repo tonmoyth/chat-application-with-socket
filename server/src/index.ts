@@ -29,12 +29,10 @@ const io = new Server<
     ServerToClientEvents,
     InterServerEvents,
     SocketData
->(httpServer, {
-    cors: {
-        origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
-        methods: ['GET', 'POST'],
-    },
-});
+>(httpServer);
+app.use(cors({
+    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+}));
 
 io.use((socket, next) => {
     const token = socket.handshake.auth.token;
@@ -221,7 +219,7 @@ io.on('connection', (socket) => {
     });
 });
 
-const PORT = 4000;
+const PORT = process.env.PORT || 4000;
 httpServer.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

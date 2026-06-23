@@ -1,4 +1,4 @@
-const API_BASE = `http://${window.location.hostname}:4000/api/auth`;
+const API_BASE = `${import.meta.env.VITE_SERVER_URL || 'http://localhost:4000'}/api/auth`;
 
 interface AuthResponse {
     token: string;
