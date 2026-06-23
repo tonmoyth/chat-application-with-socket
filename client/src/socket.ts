@@ -1,4 +1,6 @@
 import { io, Socket } from 'socket.io-client';
+// client/src/socket.ts তে এরকম থাকা উচিত
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:4000';
 
 export interface ChatMessage {
     id: string;
@@ -38,8 +40,9 @@ interface ClientToServerEvents {
     typing_stop: () => void;
 }
 
+
 export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(
-    `http://${window.location.hostname}:4000`,
+    SERVER_URL,
     {
         autoConnect: false,
     }

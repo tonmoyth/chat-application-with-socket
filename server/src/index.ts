@@ -22,6 +22,10 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 
+app.get('/', (req, res) => {
+    res.send('Hello from the Socket.IO chat server!');
+});
+
 const httpServer = createServer(app);
 
 const io = new Server<
