@@ -1,5 +1,8 @@
 const API_BASE = `${import.meta.env.VITE_SERVER_URL || 'http://localhost:4000'}/api/auth`;
 
+
+console.log('API_BASE:', API_BASE); // Debugging line to check the API base URL
+
 interface AuthResponse {
     token: string;
     username: string;
