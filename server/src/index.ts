@@ -33,10 +33,14 @@ const io = new Server<
     ServerToClientEvents,
     InterServerEvents,
     SocketData
->(httpServer);
-app.use(cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
-}));
+>(httpServer, {
+    cors: {
+        origin: process.env.CLIENT_URL
+            ? process.env.CLIENT_URL.split(',').map((origin) => origin.trim())
+            : '*',
+        methods: ['GET', 'POST'],
+    },
+});
 
 io.use((socket, next) => {
     const token = socket.handshake.auth.token;
@@ -51,6 +55,7 @@ io.use((socket, next) => {
         socket.data.username = payload.username;
         next();
     } catch (err) {
+        console.error('Token verification failed during socket auth:', err);
         next(new Error('Invalid or expired token'));
     }
 });

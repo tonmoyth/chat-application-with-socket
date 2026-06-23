@@ -15,10 +15,15 @@ const app = (0, express_1.default)();
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
 app.use('/api/auth', auth_2.authRoutes);
+app.get('/', (req, res) => {
+    res.send('Hello from the Socket.IO chat server!');
+});
 const httpServer = (0, http_1.createServer)(app);
 const io = new socket_io_1.Server(httpServer, {
     cors: {
-        origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+        origin: process.env.CLIENT_URL
+            ? process.env.CLIENT_URL.split(',').map((origin) => origin.trim())
+            : '*',
         methods: ['GET', 'POST'],
     },
 });
@@ -178,7 +183,7 @@ io.on('connection', (socket) => {
         }
     });
 });
-const PORT = 4000;
+const PORT = process.env.PORT || 4000;
 httpServer.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

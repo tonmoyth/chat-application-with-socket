@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { prisma } from '../db';
-import { signToken } from '../auth';
+import { signToken, verifyToken } from '../auth';
 
 
 const router = Router();
@@ -80,3 +80,20 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 export const authRoutes = router;
+
+// simple verify endpoint so clients can confirm a token without opening a socket
+router.get('/verify', (req: Request, res: Response) => {
+    const authHeader = (req.headers.authorization as string) || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : (req.query.token as string | undefined);
+
+    if (!token) {
+        return res.status(400).json({ error: 'Token required' });
+    }
+
+    try {
+        const payload = verifyToken(token);
+        return res.status(200).json({ valid: true, payload });
+    } catch (err) {
+        return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+});

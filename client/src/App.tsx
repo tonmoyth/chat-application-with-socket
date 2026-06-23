@@ -7,7 +7,7 @@ import {
   type SystemMessage,
   type OnlineUser,
 } from './socket';
-import { login, register } from './api';
+import { login, register, verifyTokenOnServer } from './api';
 
 type FeedItem =
   | { type: 'chat'; data: ChatMessage }
@@ -16,9 +16,9 @@ type FeedItem =
 const formatTime = (timestamp?: number) =>
   timestamp
     ? new Intl.DateTimeFormat('en', {
-        hour: 'numeric',
-        minute: '2-digit',
-      }).format(new Date(timestamp))
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(timestamp))
     : '';
 
 const getInitials = (name = 'U') =>
@@ -28,6 +28,9 @@ const getInitials = (name = 'U') =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'U';
+
+const isAuthSocketError = (message: string) =>
+  ['Invalid or expired token', 'Authentication required'].includes(message);
 
 function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -64,12 +67,51 @@ function App() {
 
     socket.on('connect_error', (err) => {
       console.error('Connection failed:', err.message);
-      setConnectError('Your session expired. Please log in again.');
-      localStorage.removeItem('chat_token');
-      localStorage.removeItem('chat_user_id');
-      localStorage.removeItem('chat_username');
-      setToken(null);
-      setMyUserId(null);
+      const msg = (err && err.message) || '';
+      if (isAuthSocketError(msg)) {
+        // confirm with server before clearing local token (helps in prod when transient issues occur)
+        (async () => {
+          try {
+            const tokenToCheck = token ?? localStorage.getItem('chat_token') ?? '';
+            if (!tokenToCheck) {
+              setConnectError('Your session expired. Please log in again.');
+              localStorage.removeItem('chat_token');
+              localStorage.removeItem('chat_user_id');
+              localStorage.removeItem('chat_username');
+              setToken(null);
+              setMyUserId(null);
+              return;
+            }
+
+            const result = await verifyTokenOnServer(tokenToCheck);
+            if (!result.valid) {
+              setConnectError('Your session expired. Please log in again.');
+              localStorage.removeItem('chat_token');
+              localStorage.removeItem('chat_user_id');
+              localStorage.removeItem('chat_username');
+              setToken(null);
+              setMyUserId(null);
+            } else {
+              // token is valid on server — likely a transient socket auth hiccup
+              setConnectError('Reconnecting...');
+              setTimeout(() => socket.connect(), 1000);
+            }
+          } catch (e) {
+            setConnectError('Your session expired. Please log in again.');
+            localStorage.removeItem('chat_token');
+            setToken(null);
+            setMyUserId(null);
+          }
+        })();
+
+        return;
+      }
+
+      setConnectError('Chat server connection failed. Please refresh in a moment.');
+    });
+
+    socket.on('connect', () => {
+      setConnectError(null);
     });
 
     socket.on('message_history', (messages) => {
@@ -118,6 +160,7 @@ function App() {
 
     return () => {
       socket.off('connect_error');
+      socket.off('connect');
       socket.off('current_user');
       socket.off('message_history');
       socket.off('receive_message');
@@ -279,9 +322,8 @@ function App() {
                   return (
                     <button
                       key={user.userId}
-                      className={`user-row ${
-                        activeView === user.userId ? 'active' : ''
-                      }`}
+                      className={`user-row ${activeView === user.userId ? 'active' : ''
+                        }`}
                       onClick={() => setActiveView(user.userId)}
                       type="button"
                     >
@@ -333,25 +375,25 @@ function App() {
           <div className="message-panel" role="log" aria-live="polite">
             {activeView === 'public'
               ? publicFeed.map((item) =>
-                  item.type === 'system' ? (
-                    <div key={item.data.id} className="system-message">
-                      {item.data.text}
-                    </div>
-                  ) : (
-                    <MessageBubble
-                      key={item.data.id}
-                      message={item.data}
-                      isMine={item.data.senderId === myUserId}
-                    />
-                  )
-                )
-              : currentDmMessages.map((message) => (
+                item.type === 'system' ? (
+                  <div key={item.data.id} className="system-message">
+                    {item.data.text}
+                  </div>
+                ) : (
                   <MessageBubble
-                    key={message.id}
-                    message={message}
-                    isMine={message.senderId === myUserId}
+                    key={item.data.id}
+                    message={item.data}
+                    isMine={item.data.senderId === myUserId}
                   />
-                ))}
+                )
+              )
+              : currentDmMessages.map((message) => (
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  isMine={message.senderId === myUserId}
+                />
+              ))}
 
             {activeView !== 'public' && currentDmMessages.length === 0 && (
               <div className="empty-state">

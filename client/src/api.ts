@@ -1,7 +1,7 @@
-const API_BASE = `${import.meta.env.VITE_SERVER_URL || 'http://localhost:4000'}/api/auth`;
-
-
-console.log('API_BASE:', API_BASE); // Debugging line to check the API base URL
+const SERVER_URL = (import.meta.env.VITE_SERVER_URL || 'http://localhost:4000')
+    .replace(/\/api\/auth\/?$/, '')
+    .replace(/\/$/, '');
+const API_BASE = `${SERVER_URL}/api/auth`;
 
 interface AuthResponse {
     token: string;
@@ -59,4 +59,18 @@ export async function login(
     }
 
     return data as AuthResponse;
+}
+
+export async function verifyTokenOnServer(token: string): Promise<{ valid: boolean; payload?: any }> {
+    try {
+        const res = await fetch(`${API_BASE}/verify`, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return { valid: false };
+        const data = await res.json();
+        return { valid: true, payload: data.payload };
+    } catch {
+        return { valid: false };
+    }
 }
